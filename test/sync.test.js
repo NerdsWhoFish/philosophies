@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -28,12 +28,18 @@ test('synchronization rejects mismatched source and rendering', async () => {
   await assert.rejects(fetchCanonical(async (url) => url.endsWith('/README.md') ? new Response('tampered') : fetcher(url)), /differ/);
 });
 
-test('Dusk mirror is globally pinned, complete, and identifies its source revision', async () => {
-  const note = duskNote(await fetchCanonical(fetcher));
+test('Dusk synchronization writes a globally pinned, complete mirror with its source revision', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nwf-sync-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const destination = join(directory, 'philosophies.md');
+
+  assert.equal(await syncCanonical(destination, 'dusk', fetcher), true);
+  const note = await readFile(destination, 'utf8');
   assert.match(note, /pinned: true/);
   assert.doesNotMatch(note, /^refs:/m);
   assert.ok(note.includes(`/blob/${revision}/README.md`));
   assert.ok(note.endsWith(markdown));
+  assert.equal(await syncCanonical(destination, 'dusk', fetcher), false);
 });
 
 test('Dusk mirror accepts canonical Markdown with trailing blank lines', () => {
