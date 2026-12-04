@@ -8,7 +8,7 @@ export async function renderPage(template, destination, contentPath = new URL('.
   const source = await readFile(template, 'utf8');
   if (!source.includes('{{PHILOSOPHIES}}')) throw new Error('Missing philosophies placeholder');
   await mkdir(dirname(destination), { recursive: true });
-  await writeFile(destination, source.replace('{{PHILOSOPHIES}}', content.html));
+  await writeFile(destination, source.replace('{{PHILOSOPHIES}}', () => content.html));
 }
 
 export async function compile(markdown) {
