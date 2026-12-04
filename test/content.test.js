@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
-import { compile } from '../build.js';
+import { compile, renderPage } from '../build.js';
 
 const dom = new JSDOM('<main></main>', { url: 'https://example.com/philosophies/' });
 globalThis.window = dom.window;
@@ -20,6 +22,18 @@ test('published philosophies include all accepted sections and resolve every int
   assert.ok(page.getElementById('1-dont-be-greedy-dont-be-evil'));
   for (const link of page.querySelectorAll('a[href^="#"]')) assert.ok(page.getElementById(link.hash.slice(1)), link.hash);
   assert.doesNotMatch(content.html, /Additional principles to discuss|Review sequence/);
+});
+
+test('website build writes the complete static fallback into the page template', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nwf-render-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const template = join(directory, 'template.html');
+  const destination = join(directory, 'public', 'philosophies', 'index.html');
+  await writeFile(template, '<main>{{PHILOSOPHIES}}</main>\n');
+
+  await renderPage(template, destination);
+
+  assert.equal(await readFile(destination, 'utf8'), `<main>${baseline.html}</main>\n`);
 });
 
 test('compiler refuses executable markup and unsafe links', async () => {
