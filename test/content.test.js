@@ -36,6 +36,21 @@ test('website build writes the complete static fallback into the page template',
   assert.equal(await readFile(destination, 'utf8'), `<main>${baseline.html}</main>\n`);
 });
 
+test('website build preserves literal dollar sequences in compiled HTML', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nwf-render-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const template = join(directory, 'template.html');
+  const destination = join(directory, 'index.html');
+  const contentPath = join(directory, 'content.json');
+  const html = "<p>$& $$ $` $'</p>\n";
+  await writeFile(template, '<main>{{PHILOSOPHIES}}</main>\n');
+  await writeFile(contentPath, JSON.stringify({ ...baseline, html }));
+
+  await renderPage(template, destination, contentPath);
+
+  assert.equal(await readFile(destination, 'utf8'), `<main>${html}</main>\n`);
+});
+
 test('compiler refuses executable markup and unsafe links', async () => {
   for (const input of ['# Title\n\n## Section\n\n<script>alert(1)</script>', '# Title\n\n## Section\n\n[bad](javascript:alert(1))']) {
     await assert.rejects(compile(input));
