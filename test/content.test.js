@@ -77,3 +77,20 @@ test('refresh applies updated content and failures preserve the full static docu
   await refreshPhilosophies(element, { fetcher: async () => new Response('{broken') });
   assert.match(element.textContent, /Updated principle/);
 });
+
+test('refresh preserves the rendered document when a newer document is incomplete', async () => {
+  const element = document.createElement('article');
+  renderContent(element, baseline);
+  const rendered = element.innerHTML;
+  let failures = 0;
+  const incomplete = { ...baseline, sha256: 'f'.repeat(64), html: '<h1>Title without sections</h1>' };
+
+  await refreshPhilosophies(element, {
+    fetcher: async () => Response.json(incomplete),
+    onError: () => failures++,
+  });
+
+  assert.equal(element.innerHTML, rendered);
+  assert.equal(element.dataset.revision, baseline.sha256);
+  assert.equal(failures, 1);
+});
