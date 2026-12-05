@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -26,6 +26,22 @@ test('synchronization pins one source revision and preserves prior data on failu
 
 test('synchronization rejects mismatched source and rendering', async () => {
   await assert.rejects(fetchCanonical(async (url) => url.endsWith('/README.md') ? new Response('tampered') : fetcher(url)), /differ/);
+});
+
+test('site synchronization replaces an older published rendering', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nwf-sync-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const destination = join(directory, 'content.json');
+  const previousMarkdown = '# Philosophies\n\n## Previous commitment\n';
+  const previous = {
+    schema: 1,
+    sha256: createHash('sha256').update(previousMarkdown).digest('hex'),
+    html: '<h1>Philosophies</h1><h2>Previous commitment</h2>',
+  };
+  await writeFile(destination, JSON.stringify(previous));
+
+  assert.equal(await syncCanonical(destination, 'site', fetcher), true);
+  assert.deepEqual(JSON.parse(await readFile(destination, 'utf8')), content);
 });
 
 test('Dusk synchronization writes a globally pinned, complete mirror with its source revision', async (t) => {
